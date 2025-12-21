@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "835000857262",
+    "project_id": "plantspace-1f4c1",
+    "storage_bucket": "plantspace-1f4c1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:835000857262:android:f184fee910fe125313733f",
+        "android_client_info": {
+          "package_name": "in.theplantsprouts.plantspace"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBZgBnKy_G65etGNJglD0Ks5LFmbPWsKjQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

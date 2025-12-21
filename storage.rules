@@ -1,0 +1,216 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+    
+    function isValidImageSize() {
+      // Max 5MB per image
+      return request.resource.size < 5 * 1024 * 1024;
+    }
+    
+    function isValidVideoSize() {
+      // Max 50MB per video
+      return request.resource.size < 50 * 1024 * 1024;
+    }
+    
+    function isVideo() {
+      return request.resource.contentType.matches('video/.*');
+    }
+    
+    // User Profile Pictures
+    match /users/{userId}/profile/{fileName} {
+      // Anyone authenticated can view profile pictures
+      allow read: if isAuthenticated();
+      
+      // Only owner can upload/update their profile picture
+      allow create, update: if isOwner(userId)
+        && isImage()
+        && isValidImageSize()
+        && (request.resource.contentType.matches('image/jpeg')
+         || request.resource.contentType.matches('image/png')
+         || request.resource.contentType.matches('image/webp')
+         || request.resource.contentType.matches('image/heic'));
+      
+      // Only owner can delete their profile picture
+      allow delete: if isOwner(userId);
+    }
+    
+    // User Cover/Banner Images
+    match /users/{userId}/cover/{fileName} {
+      // Anyone authenticated can view cover images
+      allow read: if isAuthenticated();
+      
+      // Only owner can upload/update their cover image
+      allow create, update: if isOwner(userId)
+        && isImage()
+        && isValidImageSize()
+        && (request.resource.contentType.matches('image/jpeg')
+         || request.resource.contentType.matches('image/png')
+         || request.resource.contentType.matches('image/webp'));
+      
+      // Only owner can delete their cover image
+      allow delete: if isOwner(userId);
+    }
+    
+    // Post Images (Sprouts)
+    match /posts/{userId}/{postId}/{fileName} {
+      // Anyone authenticated can view post images
+      allow read: if isAuthenticated();
+      
+      // Only post owner can upload images
+      allow create: if isOwner(userId)
+        && isImage()
+        && isValidImageSize()
+        && (request.resource.contentType.matches('image/jpeg')
+         || request.resource.contentType.matches('image/png')
+         || request.resource.contentType.matches('image/webp')
+         || request.resource.contentType.matches('image/heic'));
+      
+      // Only post owner can update/delete images
+      allow update, delete: if isOwner(userId);
+    }
+    
+    // Post Videos (if implementing later)
+    match /posts/{userId}/{postId}/videos/{fileName} {
+      // Anyone authenticated can view post videos
+      allow read: if isAuthenticated();
+      
+      // Only post owner can upload videos
+      allow create: if isOwner(userId)
+        && isVideo()
+        && isValidVideoSize()
+        && (request.resource.contentType.matches('video/mp4')
+         || request.resource.contentType.matches('video/quicktime')
+         || request.resource.contentType.matches('video/webm'));
+      
+      // Only post owner can update/delete videos
+      allow update, delete: if isOwner(userId);
+    }
+    
+    // Message Attachments
+    match /messages/{senderId}/{conversationId}/{fileName} {
+      // Only conversation participants can view attachments
+      // Note: In a real app, we'd check conversation participants, but Storage rules can't access Firestore easily.
+      // So we rely on the unguessable path + auth.
+      allow read: if isAuthenticated();
+      
+      // Only sender can upload attachments
+      allow create: if isOwner(senderId)
+        && (isImage() || isVideo())
+        && (
+          (isImage() && isValidImageSize()) 
+          || (isVideo() && isValidVideoSize())
+        );
+      
+      // Only sender can delete attachments
+      allow delete: if isOwner(senderId);
+      
+      // No updates allowed
+      allow update: if false;
+    }
+    
+    // Message Images specifically (legacy path support)
+    match /messages/{senderId}/{conversationId}/images/{fileName} {
+      allow read: if isAuthenticated();
+      
+      allow create: if isOwner(senderId)
+        && isImage()
+        && isValidImageSize();
+      
+      allow delete: if isOwner(senderId);
+      allow update: if false;
+    }
+    
+    // Temporary Uploads (for image processing before posting)
+    match /temp/{userId}/{fileName} {
+      // Only owner can read temp files
+      allow read: if isOwner(userId);
+      
+      // Only owner can upload temp files
+      allow create: if isOwner(userId)
+        && isImage()
+        && isValidImageSize();
+      
+      // Only owner can delete temp files
+      allow delete: if isOwner(userId);
+      
+      // No updates
+      allow update: if false;
+    }
+    
+    // Stories (if implementing later)
+    match /stories/{userId}/{storyId}/{fileName} {
+      allow read: if isAuthenticated();
+      
+      allow create: if isOwner(userId)
+        && (isImage() || isVideo())
+        && (
+          (isImage() && isValidImageSize())
+          || (isVideo() && isValidVideoSize())
+        );
+      
+      allow delete: if isOwner(userId);
+      allow update: if false;
+    }
+    
+    // Plant Care Images (user-generated plant photos)
+    match /plants/{userId}/{plantId}/{fileName} {
+      allow read: if isAuthenticated();
+      
+      allow create: if isOwner(userId)
+        && isImage()
+        && isValidImageSize();
+      
+      allow update, delete: if isOwner(userId);
+    }
+    
+    // Community/Group Images (if implementing groups)
+    match /groups/{groupId}/images/{fileName} {
+      // Members can view
+      allow read: if isAuthenticated();
+      
+      // Admins/moderators can upload (would need to check group membership)
+      allow create: if isAuthenticated()
+        && isImage()
+        && isValidImageSize();
+      
+      // Admins can delete
+      allow delete: if isAuthenticated();
+      
+      allow update: if false;
+    }
+    
+    // Admin/Moderation - Report Evidence
+    match /reports/{reportId}/{fileName} {
+      // Only admins can view reports
+      allow read: if isAuthenticated() 
+        && request.auth.token.admin == true;
+      
+      // Reporter can upload evidence
+      allow create: if isAuthenticated()
+        && isImage()
+        && isValidImageSize();
+      
+      // No updates or deletes
+      allow update, delete: if false;
+    }
+    
+    // Default deny all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
