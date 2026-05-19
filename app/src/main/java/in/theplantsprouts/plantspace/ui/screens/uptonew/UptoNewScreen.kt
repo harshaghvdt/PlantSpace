@@ -40,11 +40,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,11 +81,22 @@ fun UptoNewScreen(
     val sources by viewModel.sources.collectAsState()
     val articles by viewModel.articles.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val errorMessage by viewModel.errorMessage.collectAsState()
 
     var urlInput by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Show error as Snackbar when errorMessage changes
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearError()
+        }
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -273,6 +287,13 @@ fun UptoNewScreen(
                     // Flashcard Pager
                     val pagerState = rememberPagerState(initialPage = 0) { articles.size }
 
+                    // Clamp currentPage when articles list shrinks (e.g., after dismiss)
+                    LaunchedEffect(articles.size) {
+                        if (articles.isNotEmpty() && pagerState.currentPage >= articles.size) {
+                            pagerState.scrollToPage((articles.size - 1).coerceAtLeast(0))
+                        }
+                    }
+
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
@@ -281,25 +302,28 @@ fun UptoNewScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         pageSpacing = 16.dp
                     ) { page ->
-                        val article = articles[page]
-                        NewsFlashcard(
-                            article = article,
-                            onReadMore = {
-                                viewModel.markAsRead(article.id)
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(article.url))
-                                context.startActivity(intent)
-                            },
-                            onDismiss = {
-                                viewModel.dismissArticle(article.id)
-                            }
-                        )
+                        if (page < articles.size) {
+                            val article = articles[page]
+                            NewsFlashcard(
+                                article = article,
+                                onReadMore = {
+                                    viewModel.markAsRead(article.id)
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(article.url))
+                                    context.startActivity(intent)
+                                },
+                                onDismiss = {
+                                    viewModel.dismissArticle(article.id)
+                                }
+                            )
+                        }
                     }
 
                     // Page indicator
                     if (articles.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(12.dp))
+                        val displayPage = (pagerState.currentPage + 1).coerceAtMost(articles.size)
                         Text(
-                            text = "${pagerState.currentPage + 1} / ${articles.size}",
+                            text = "$displayPage / ${articles.size}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.align(Alignment.CenterHorizontally)

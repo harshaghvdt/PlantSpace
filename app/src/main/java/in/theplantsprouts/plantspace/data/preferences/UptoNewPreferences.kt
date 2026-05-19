@@ -24,11 +24,6 @@ class UptoNewPreferences(private val context: Context) {
 
     private val gson = Gson()
 
-    companion object {
-        private val SOURCES_KEY = stringPreferencesKey("news_sources")
-        private val READ_ARTICLES_KEY = stringSetPreferencesKey("read_article_ids")
-    }
-
     /**
      * Get saved news sources as Flow
      */
@@ -86,12 +81,26 @@ class UptoNewPreferences(private val context: Context) {
     }
 
     /**
-     * Mark an article as read
+     * Mark an article as read.
+     * Caps the stored set at MAX_READ_ARTICLES to prevent unbounded growth.
      */
     suspend fun markArticleRead(articleId: String) {
         context.uptoNewDataStore.edit { preferences ->
             val currentIds = preferences[READ_ARTICLES_KEY] ?: emptySet()
-            preferences[READ_ARTICLES_KEY] = currentIds + articleId
+            val updatedIds = currentIds + articleId
+            // If the set exceeds the cap, keep only the most recent entries.
+            // Since sets are unordered, we drop arbitrary entries to stay within the limit.
+            preferences[READ_ARTICLES_KEY] = if (updatedIds.size > MAX_READ_ARTICLES) {
+                updatedIds.toList().takeLast(MAX_READ_ARTICLES).toSet()
+            } else {
+                updatedIds
+            }
         }
+    }
+
+    companion object {
+        private val SOURCES_KEY = stringPreferencesKey("news_sources")
+        private val READ_ARTICLES_KEY = stringSetPreferencesKey("read_article_ids")
+        private const val MAX_READ_ARTICLES = 500
     }
 }

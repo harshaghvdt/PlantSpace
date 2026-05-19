@@ -3,6 +3,9 @@ package `in`.theplantsprouts.plantspace.data.repository
 import `in`.theplantsprouts.plantspace.data.model.NewsArticle
 import `in`.theplantsprouts.plantspace.data.model.NewsSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import java.util.UUID
@@ -11,6 +14,15 @@ import java.util.UUID
  * Repository for fetching and parsing news articles from source URLs
  */
 class NewsRepository {
+
+    /**
+     * Generate a deterministic article ID based on source and article URL.
+     * This ensures the same article gets the same ID across fetches,
+     * so read/dismissed state persists correctly.
+     */
+    private fun generateArticleId(sourceId: String, articleUrl: String): String {
+        return UUID.nameUUIDFromBytes("${sourceId}:${articleUrl}".toByteArray()).toString()
+    }
 
     /**
      * Fetch articles from a news source URL using Jsoup
@@ -44,7 +56,7 @@ class NewsRepository {
 
                     articles.add(
                         NewsArticle(
-                            id = UUID.randomUUID().toString(),
+                            id = generateArticleId(source.id, articleUrl),
                             sourceId = source.id,
                             sourceName = source.name,
                             title = title,
@@ -68,7 +80,7 @@ class NewsRepository {
                 if (ogTitle.isNotBlank()) {
                     articles.add(
                         NewsArticle(
-                            id = UUID.randomUUID().toString(),
+                            id = generateArticleId(source.id, source.url),
                             sourceId = source.id,
                             sourceName = source.name,
                             title = ogTitle,
@@ -91,7 +103,7 @@ class NewsRepository {
 
                     articles.add(
                         NewsArticle(
-                            id = UUID.randomUUID().toString(),
+                            id = generateArticleId(source.id, linkUrl),
                             sourceId = source.id,
                             sourceName = source.name,
                             title = linkTitle,
@@ -106,18 +118,37 @@ class NewsRepository {
 
             articles
         } catch (e: Exception) {
-            emptyList()
+            throw e
         }
     }
 
     /**
-     * Fetch articles from all provided sources
+     * Fetch articles from all provided sources concurrently.
+     * Individual source failures are caught and return empty lists,
+     * but if all sources fail the last exception is thrown so callers
+     * can surface an error to the user.
      */
     suspend fun fetchAllArticles(sources: List<NewsSource>): List<NewsArticle> =
-        withContext(Dispatchers.IO) {
-            sources.flatMap { source ->
-                fetchArticles(source)
-            }.sortedByDescending { it.publishedAt }
+        coroutineScope {
+            val results = sources.map { source ->
+                async(Dispatchers.IO) {
+                    try {
+                        Result.success(fetchArticles(source))
+                    } catch (e: Exception) {
+                        Result.failure(e)
+                    }
+                }
+            }.awaitAll()
+
+            val articles = results.filter { it.isSuccess }.flatMap { it.getOrDefault(emptyList()) }
+            val failures = results.filter { it.isFailure }
+
+            // If all sources failed, propagate the error so the ViewModel can show feedback
+            if (articles.isEmpty() && failures.size == sources.size && failures.isNotEmpty()) {
+                throw failures.first().exceptionOrNull()!!
+            }
+
+            articles.sortedByDescending { it.publishedAt }
         }
 
     /**
