@@ -24,6 +24,7 @@ sealed class Screen(val route: String) {
     object CurrentUserProfile : Screen("profile/me")
     
     // Feature screens
+    object UptoNew : Screen("uptonew")
     object CreatePost : Screen("create_post")
     object AddHashtags : Screen("add_hashtags")
     object AddLocation : Screen("add_location")
