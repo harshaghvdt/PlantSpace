@@ -312,6 +312,11 @@ fun PlantSpaceNavGraph(
             composable(route = Screen.Analytics.route) {
                 `in`.theplantsprouts.plantspace.ui.screens.analytics.AnalyticsDashboardScreen(navController)
             }
+
+            // UptoNew News Flashcards
+            composable(route = Screen.UptoNew.route) {
+                `in`.theplantsprouts.plantspace.ui.screens.uptonew.UptoNewScreen(navController)
+            }
             
             // Settings Subscreens - Account & Security
             composable(route = Screen.LoginActivity.route) {

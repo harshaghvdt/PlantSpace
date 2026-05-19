@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.SettingsSuggest
 import androidx.compose.material3.Icon
@@ -57,6 +58,7 @@ fun UniversalBottomCapsule(
     onNotificationsClick: () -> Unit,
     onBookmarksClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onUptoNewClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     notificationCount: Int = 0
 ) {
@@ -88,6 +90,10 @@ fun UniversalBottomCapsule(
                 onSettingsClick = {
                     isMenuOpen = false
                     onSettingsClick()
+                },
+                onUptoNewClick = {
+                    isMenuOpen = false
+                    onUptoNewClick()
                 },
                 notificationCount = notificationCount
             )
@@ -172,6 +178,7 @@ fun QuickAccessMenu(
     onNotificationsClick: () -> Unit,
     onBookmarksClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onUptoNewClick: () -> Unit = {},
     notificationCount: Int
 ) {
     Surface(
@@ -207,6 +214,15 @@ fun QuickAccessMenu(
                 title = "My Garden",
                 subtitle = "Saved plants",
                 onClick = onBookmarksClick,
+                iconTint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            // Menu Item: UptoNew
+            MenuItem(
+                icon = Icons.Default.Newspaper,
+                title = "UptoNew",
+                subtitle = "News flashcards",
+                onClick = onUptoNewClick,
                 iconTint = MaterialTheme.colorScheme.onSurfaceVariant
             )
 

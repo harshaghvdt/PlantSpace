@@ -101,6 +101,9 @@ fun MainScreen(
             onSettingsClick = {
                 navController.navigate(Screen.Settings.route)
             },
+            onUptoNewClick = {
+                navController.navigate(Screen.UptoNew.route)
+            },
             modifier = Modifier.align(Alignment.BottomEnd),
             notificationCount = unreadNotificationsCount
         )
